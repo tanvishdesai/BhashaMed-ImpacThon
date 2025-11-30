@@ -12,6 +12,7 @@ export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<Medicine[]>([]);
+  const [predictedDisease, setPredictedDisease] = useState<string>("");
   const [error, setError] = useState("");
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -26,6 +27,7 @@ export default function Home() {
     setLoading(true);
     setError("");
     setResults([]);
+    setPredictedDisease("");
 
     const formData = new FormData();
     formData.append("file", file);
@@ -39,7 +41,14 @@ export default function Home() {
       const data = await res.json();
 
       if (res.ok) {
-        setResults(data);
+        // Handle new response format { medicines: [], predicted_disease: "" }
+        if (data.medicines) {
+          setResults(data.medicines);
+          setPredictedDisease(data.predicted_disease || "");
+        } else {
+          // Fallback for old format (array)
+          setResults(Array.isArray(data) ? data : []);
+        }
       } else {
         setError(data.error || "Something went wrong");
       }
@@ -103,6 +112,14 @@ export default function Home() {
 
         {results.length > 0 && (
           <div className="mt-8">
+            {/* Disease Prediction Card */}
+            {predictedDisease && (
+              <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                <h2 className="text-lg font-bold text-blue-800 mb-2">Likely Diagnosis</h2>
+                <p className="text-blue-900">{predictedDisease}</p>
+              </div>
+            )}
+
             <h2 className="text-xl font-semibold mb-4 text-gray-800">Results</h2>
             <div className="space-y-4">
               {results.map((med, index) => (
