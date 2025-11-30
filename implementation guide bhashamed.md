@@ -12,10 +12,10 @@
 graph TD
     A[User/Mobile] -->|Upload Photo| B[Frontend (React/PWA)]
     B -->|Send Image| C[Backend API (Flask)]
-    C -->|Image Processing| D[OCR Engine (Google Vision/Tesseract)]
-    D -->|Extracted Text| E[Translation Service (Google Translate)]
-    E -->|Translated Text| F[Text-to-Speech Engine (gTTS)]
-    F -->|Audio File| C
+    C -->|Image + Prompt| D[Google Gemini API (1.5 Flash)]
+    D -->|Structured JSON (Medicine, Dosage, Instructions)| C
+    C -->|Text-to-Speech| E[gTTS / ElevenLabs]
+    E -->|Audio File| C
     C -->|JSON Response (Text + Audio URL)| B
     B -->|Display & Play| A
 ```
@@ -24,36 +24,32 @@ graph TD
 *   **Frontend:** React.js (optimized for mobile) or Streamlit (for rapid prototyping).
 *   **Backend:** Python (Flask).
 *   **AI Services (APIs):**
-    *   **OCR:** Google Cloud Vision API (Recommended for handwriting) or Tesseract (Open Source).
-    *   **Translation:** Google Translate API or `googletrans` library.
-    *   **TTS:** gTTS (Google Text-to-Speech) or pyttsx3.
+    *   **Core Logic:** **Google Gemini 1.5 Flash** (Multimodal LLM for OCR + Translation + Parsing).
+    *   **TTS:** gTTS (Google Text-to-Speech) or ElevenLabs (for higher quality).
 *   **Database:** SQLite (to store user history, optional).
 
 ## Modules
 1.  **Image Upload Module:** Captures image from camera or gallery.
-2.  **Preprocessing Module:** Enhances contrast, removes noise to improve OCR accuracy.
-3.  **OCR Module:** Extracts raw text from the image.
-4.  **Parser Module:** Uses Regex or simple NLP to identify "Medicine Name", "Dosage" (e.g., 1-0-1), and "Instructions".
-5.  **Localization Module:** Translates the parsed instructions.
-6.  **Audio Module:** Generates an MP3 file of the translated instructions.
+2.  **Gemini Client Module:** Sends the image to Gemini with a prompt like: *"Extract medicines, dosages, and translate instructions to Gujarati. Return JSON."*
+3.  **Audio Module:** Generates an MP3 file of the translated instructions.
 
 ## ML Model & Training
-*   **Primary Approach (API-based):** For a hackathon, training a handwriting recognition model from scratch is difficult and time-consuming. Using **Google Cloud Vision API** is recommended as it handles handwriting exceptionally well.
-*   **Alternative (Open Source ML):**
-    *   **Model:** **Tesseract OCR** (LSTM based).
-    *   **Training:** You can fine-tune Tesseract on a dataset of medical handwriting samples if you want to show "custom training".
-    *   **Dataset:** [IAM Handwriting Database](https://fki.tic.heia-fr.ch/databases/iam-handwriting-database) or a custom dataset of doctor's prescriptions.
+*   **Model:** **Google Gemini 1.5 Flash** (via API).
+*   **Why Gemini?**
+    *   It is **multimodal**, meaning it can "see" the image directly.
+    *   It handles **messy handwriting** significantly better than traditional OCR because it uses context (e.g., knowing "500mg" is a dosage).
+    *   It performs **OCR, Information Extraction, and Translation** in a single step.
+*   **Training:** **No training required.** We use "Prompt Engineering" to guide the model.
 
 ## Implementation Steps
-1.  **API Setup:** Get API keys for Google Cloud Vision (free tier available).
+1.  **API Setup:** Get a **Google Gemini API Key** (AI Studio).
 2.  **Backend Setup:** Create a Flask app with a route `/analyze`.
-3.  **OCR Integration:**
-    *   Send image to Vision API.
-    *   Receive JSON response.
-4.  **Logic Implementation:**
-    *   Write a script to clean the text.
-    *   Use `googletrans` to translate English -> Gujarati.
-    *   Use `gTTS` to save the Gujarati text as `output.mp3`.
+3.  **Gemini Integration:**
+    *   Install `google-generativeai`.
+    *   Write a prompt: *"Analyze this prescription image. Identify the medicines, dosages (e.g., 1-0-1), and instructions. Translate instructions to Gujarati. Return ONLY JSON."*
+4.  **Audio Generation:**
+    *   Take the translated text from the JSON.
+    *   Use `gTTS` to save it as `output.mp3`.
 5.  **Frontend:**
     *   Build a simple UI with a big "Camera" button.
     *   Display the English text, Translated text, and an Audio Player.
