@@ -125,6 +125,10 @@ export async function POST(req: Request) {
       4. Correct any spelling mistakes in medicine names.
       5. Return the FINAL, AUTHORITATIVE JSON list of medicines.
       
+      CRITICAL INSTRUCTION:
+      The field "instructions_translated" MUST be in ${language} language and script.
+      If the junior pharmacists provided the wrong language, YOU MUST TRANSLATE IT TO ${language} correctly.
+
       Format:
       [
         { "medicine_name": "...", "dosage": "...", "instructions_translated": "..." }
