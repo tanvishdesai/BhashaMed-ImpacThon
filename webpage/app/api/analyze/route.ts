@@ -12,8 +12,6 @@ export async function POST(req: Request) {
     const file = formData.get("file") as File;
     const language = (formData.get("language") as string) || "Gujarati"; // Default to Gujarati
 
-    console.log(`Analyzing prescription. Target Language: ${language}`);
-
     if (!file) {
       return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
     }
@@ -51,7 +49,7 @@ export async function POST(req: Request) {
       Extract the following details in a structured JSON format:
       1. "medicine_name": Name of the medicine.
       2. "dosage": Dosage instructions (e.g., 1-0-1, 500mg).
-      3. "instructions_translated": Translate the instructions to ${language}. Ensure the text is in the ${language} script.
+      3. "instructions_translated": Translate the instructions to ${language}.
       
       Return a list of objects, where each object represents one medicine.
       Return ONLY valid JSON.
