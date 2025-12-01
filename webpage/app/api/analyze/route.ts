@@ -10,6 +10,7 @@ export async function POST(req: Request) {
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File;
+    const language = (formData.get("language") as string) || "Gujarati"; // Default to Gujarati
 
     if (!file) {
       return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
       Extract the following details in a structured JSON format:
       1. "medicine_name": Name of the medicine.
       2. "dosage": Dosage instructions (e.g., 1-0-1, 500mg).
-      3. "instructions_translated": Translate the instructions to Gujarati.
+      3. "instructions_translated": Translate the instructions to ${language}.
       
       Return a list of objects, where each object represents one medicine.
       Return ONLY valid JSON.
@@ -171,29 +172,41 @@ export async function POST(req: Request) {
         Based on the following list of medicines prescribed to a patient: ${medicineNames}
         
         What is the most likely disease or condition being treated? 
-        Provide a short, concise prediction (max 1-2 sentences) in English.
+        Provide the output in the following JSON format:
+        {
+          "likely_disease": "Name of the disease",
+          "reasoning": "A brief explanation of why this disease is likely based on the medicines."
+        }
+
         If the medicines are generic or common (like Paracetamol), mention that it could be for general symptoms.
+        Return ONLY valid JSON.
       `;
 
-      let predictedDisease = "Could not determine.";
+      let predictedDisease = { likely_disease: "Could not determine.", reasoning: "" };
       try {
         const diseaseResult = await modelPro.generateContent(diseasePrompt);
         const diseaseResponse = await diseaseResult.response;
-        predictedDisease = diseaseResponse.text().trim();
+        const diseaseText = cleanJsonString(diseaseResponse.text());
+        try {
+           predictedDisease = JSON.parse(diseaseText);
+        } catch (e) {
+             // Fallback if not JSON
+             predictedDisease = { likely_disease: diseaseText, reasoning: "" };
+        }
+
       } catch (err: any) {
         console.error("Error predicting disease:", err);
         if (String(err).includes("429") || String(err).includes("quota")) {
-          // If disease prediction fails due to quota, we should probably still return the medicines
-          // but warn the user. Or we can fail hard. Let's return a specific message.
-          predictedDisease = "Prediction unavailable: Quota exceeded (GEMINI_API_KEY_PRO).";
+           predictedDisease = { likely_disease: "Prediction unavailable", reasoning: "Quota exceeded (GEMINI_API_KEY_PRO)." };
         } else {
-          predictedDisease = "Prediction unavailable due to an error.";
+           predictedDisease = { likely_disease: "Prediction unavailable", reasoning: "An error occurred." };
         }
       }
 
       return NextResponse.json({
         medicines: jsonResponse,
-        predicted_disease: predictedDisease
+        predicted_disease: predictedDisease,
+        council_analysis: councilResults // Return the raw outputs of the agents
       });
 
     } catch (e) {
@@ -203,7 +216,8 @@ export async function POST(req: Request) {
         const fallback = JSON.parse(councilResults.find(r => r.output)?.output || "[]");
         return NextResponse.json({
           medicines: fallback,
-          predicted_disease: "Prediction unavailable (Judge failed to produce valid JSON). Fallback results shown."
+          predicted_disease: { likely_disease: "Prediction unavailable", reasoning: "Judge failed to produce valid JSON. Fallback results shown." },
+          council_analysis: councilResults
         });
       } catch (fallbackError) {
         return NextResponse.json({ error: "Failed to parse final response", raw: finalJsonText }, { status: 500 });
